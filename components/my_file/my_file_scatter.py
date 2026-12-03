@@ -157,7 +157,7 @@ class my_file_scatter:
     def build_with_scatter_adjust(self, keil_build_func):
         for num in range(0, 5): 
             if keil_build_func() == 1:
-                break
+                return 1
             else:
                 print("\n\n--------------------------------------")
                 print("Target not created, try -> %d" %(num+1))
@@ -171,7 +171,7 @@ class my_file_scatter:
                         print('ER_ROM_XIP')
                     else:
                         print('build fail')
-                        break
+                        return 0
                 elif (2 == self.__check_xip_flash_error()):
                     if(0 == self.__xipre_to_xip()):
                         file_log = open(self.LOG_FILE, "rb")
@@ -181,10 +181,9 @@ class my_file_scatter:
                         print('ER_ROM_XIP_RE')
                     else:
                         print('build fail')
-                        break
+                        return 0
                 else:
                     print('build fail')
-                    break
-                
-
+                    return 0
+        return 0
 
