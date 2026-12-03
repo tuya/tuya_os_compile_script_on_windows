@@ -36,7 +36,7 @@ class my_ide_keil(my_ide_base):
         # 是否需要动态调节 scatter file
         if self.cmd.__contains__('scatter_file') and self.cmd['scatter_file']['auto_adjust'] == '1':
             sct = my_file_scatter('.log/Demo.uvprojx', '.log/'+self.cmd['scatter_file']['path'], '.log/'+self.cmd['log_file'])
-            sct.build_with_scatter_adjust(self.__build_keil)
+            return sct.build_with_scatter_adjust(self.__build_keil)
         else:
             return self.__build_keil()
 
