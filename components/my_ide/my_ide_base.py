@@ -2,6 +2,7 @@
 # coding=utf-8
 import json
 import os
+import re
 import sys
 
 my_ide_base_file_dir = os.path.dirname(__file__)  # 当前文件所在的目录
@@ -14,6 +15,8 @@ class my_ide_base(object):
     __log_path = '.log'
     
     incremental = False # 增量编译标志（build_inc），默认关闭，不影响原有 build/sdk 流程
+    # 增量模式下 .log 中需要保留的目录（各 IDE 后端的中间产物目录名不同）
+    incremental_keep = ['Objects', 'Listings', 'hex']
 
     src = {'c_files':[],'h_dirs':[],'l_files':[],'s_files':[],
            'h_dir_str':'','l_files_str':'','l_dirs_str':''}
@@ -26,7 +29,36 @@ class my_ide_base(object):
     def __init__(self,JSON_FILE):
         self.json_file = JSON_FILE
         print(JSON_FILE)
-        
+
+    def _incremental_keep_dirs(self, log_path):
+        """从上次生成的工程文件推导需要保留的中间产物目录。
+
+        中间产物目录由 vendor 的工程模板决定（如 .uvprojx 用 Objects/，
+        .uvproj 用 obj/），不能按后端写死。
+        """
+        keeps = set()
+        try:
+            for name in os.listdir(log_path):
+                if not name.lower().endswith(('.uvproj', '.uvprojx')):
+                    continue
+                with open(os.path.join(log_path, name), 'r',
+                          encoding='utf-8', errors='ignore') as handle:
+                    text = handle.read()
+                for tag in ('OutputDirectory', 'ListingPath'):
+                    match = re.search(r'<%s>([^<]+)</%s>' % (tag, tag), text)
+                    if not match:
+                        continue
+                    folder = match.group(1).strip().replace('\\', '/')
+                    folder = folder.strip('./').split('/')[0]
+                    if folder:
+                        keeps.add(folder)
+        except Exception:
+            pass
+        for folder in ('output', 'hex', 'merge'):
+            if os.path.isdir(os.path.join(log_path, folder)):
+                keeps.add(folder)
+        return sorted(keeps)
+
     # make
     def tmake(self,offset='.'):
         print('\nMAKE')
@@ -35,9 +67,12 @@ class my_ide_base(object):
         if self.ide_kind != 'gcc':
             if self.incremental:
                 # 增量编译：保留编译中间产物（.o/.d/.dep），使 UV4 -b 可以跳过未改动的文件；
-                # hex 也需保留：完全无改动时 UV4 跳过链接和 After-Build，上次的固件产物要能继续使用
-                print('> incremental: keep Objects/Listings/hex in .log')
-                my_file_clear_folder_except(self.__log_path,['Objects','Listings','hex'])
+                # 目录从上次工程文件推导，兼容 Objects/ 与 obj/ 等不同模板
+                keeps = self._incremental_keep_dirs(self.__log_path)
+                if not keeps:
+                    keeps = self.incremental_keep
+                print('> incremental: keep %s in .log' % '/'.join(keeps))
+                my_file_clear_folder_except(self.__log_path, keeps)
             else:
                 my_file_clear_folder(self.__log_path)
         else:
